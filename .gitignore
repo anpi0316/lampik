@@ -10,6 +10,9 @@ env.local.js
 .DS_Store
 **/.DS_Store
 
+# --- Сборка иконок (scripts/build-favicon.mjs) ---
+scripts/.deps/
+
 # --- IDE (по желанию) ---
 .idea/
 *.iml

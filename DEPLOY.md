@@ -48,6 +48,8 @@ video/
 # → dist-usb/
 ```
 
+Иконки вкладки: кладите готовые `favicon.png` / `favicon-32.png` / `icon-192.png`, затем **`node scripts/compress-favicons.cjs`** — только сжатие, без смены картинки. (Сборка из master: `node scripts/build-favicon.cjs`.)
+
 После изменения `.env` на флешке: заново `./scripts/prepare-usb.sh`.  
 Для сайта: обнови `.env` на сервере (или пересобери `dist-remote` и залей).
 

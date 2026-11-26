@@ -6,6 +6,9 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="icon" href="assets/favicon.png" sizes="192x192" type="image/png" />
+    <link rel="apple-touch-icon" href="assets/icon-192.png" />
     <title>Лампик — приключение</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -13,7 +16,7 @@
       href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="style.css?v=57" />
+    <link rel="stylesheet" href="style.css?v=60" />
   </head>
   <body class="video-splash-active">
     <div
@@ -50,6 +53,19 @@
         preload="auto"
         aria-label="Видео-заставка"
       ></video>
+      <div
+        id="lampik-video-splash-credits"
+        class="video-splash__credits"
+        aria-label="Сведения об учреждении и авторе"
+      >
+        <p class="video-splash__credits-kicker">Конкурсная работа</p>
+        <p class="video-splash__credits-line">
+          ГУО «Погощанский детский сад Браславского района»
+        </p>
+        <p class="video-splash__credits-line video-splash__credits-line--author">
+          Выполнила воспитатель: Петкун Жанна Чеславовна
+        </p>
+      </div>
       <p id="lampik-video-splash-tagline" class="video-splash__tagline">
         Лампик отправляется в путь к бабушке и дедушке
       </p>
