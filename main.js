@@ -536,25 +536,94 @@ function loadImageElement(url) {
   });
 }
 
+/** @type {Promise<void> | null} */
+let criticalTexturesWarmupPromise = null;
+
 /**
+ * Параллельная подгрузка карты и персонажа (пока идёт стартовая заставка).
  * @param {object} env
  * @returns {Promise<void>}
  */
-async function preloadFileProtocolTextures(env) {
+function warmupCriticalTextures(env) {
+  if (window.__LAMPIK_FILE_TEXTURES__?.map) {
+    return Promise.resolve();
+  }
+  if (criticalTexturesWarmupPromise) {
+    return criticalTexturesWarmupPromise;
+  }
   const mapPath = env.mapImagePath || 'assets/map4.png';
   const lampikPath =
     env.lampikImagePath || 'assets/_lampik-remove-background.com (1).png';
-  const [mapImg, lampikImg] = await Promise.all([
+  criticalTexturesWarmupPromise = Promise.all([
     loadImageElement(mapPath),
     loadImageElement(lampikPath),
-  ]);
-  window.__LAMPIK_FILE_TEXTURES__ = {
-    map: mapImg,
-    [LAMPIK_TEXTURE_KEY]: lampikImg,
-  };
+  ])
+    .then(([mapImg, lampikImg]) => {
+      window.__LAMPIK_FILE_TEXTURES__ = {
+        map: mapImg,
+        [LAMPIK_TEXTURE_KEY]: lampikImg,
+      };
+    })
+    .catch((err) => {
+      criticalTexturesWarmupPromise = null;
+      throw err;
+    });
+  return criticalTexturesWarmupPromise;
 }
 
-function injectFileProtocolTextures(scene) {
+/** Совместимость с прежним именем (file://). */
+async function preloadFileProtocolTextures(env) {
+  await warmupCriticalTextures(env);
+}
+
+/** @type {Set<string>} */
+const prefetchedAssetUrls = new Set();
+
+/**
+ * @param {string} url
+ * @param {'prefetch' | 'preload'} [as]
+ */
+function hintFetchAsset(url, as = 'prefetch') {
+  if (!url || prefetchedAssetUrls.has(url)) {
+    return;
+  }
+  prefetchedAssetUrls.add(url);
+  if (typeof document === 'undefined') {
+    return;
+  }
+  const link = document.createElement('link');
+  link.rel = as;
+  link.href = encodeAssetPath(url);
+  if (as === 'preload') {
+    if (/\.(mp4|m4v|webm|mov)$/i.test(url)) {
+      link.as = 'video';
+    } else if (/\.(png|jpe?g|webp|gif|avif)$/i.test(url)) {
+      link.as = 'image';
+    }
+  }
+  document.head.appendChild(link);
+}
+
+/**
+ * Фоновая подгрузка финальной заставки и карты сразу после чтения .env.
+ * @param {object} env
+ */
+async function warmupHeavyAssets(env) {
+  void warmupCriticalTextures(env);
+  hintFetchAsset(env.mapImagePath || 'assets/map4.png', 'preload');
+  hintFetchAsset('video/StartLampik.mp4', 'preload');
+  try {
+    const finishUrls = await resolveSplashVideoUrlCandidates('finish');
+    const finishUrl = finishUrls[0];
+    if (finishUrl) {
+      hintFetchAsset(finishUrl, 'prefetch');
+    }
+  } catch {
+    hintFetchAsset('video/FinishLampik.mov', 'prefetch');
+  }
+}
+
+function injectWarmupTextures(scene) {
   const pre = window.__LAMPIK_FILE_TEXTURES__;
   if (!pre) {
     return false;
@@ -824,8 +893,9 @@ async function isVideoAssetAvailable(url) {
     return videoSplashHeadCache.get(url) === true;
   }
   if (typeof location !== 'undefined' && location.protocol === 'file:') {
-    videoSplashHeadCache.set(url, /\.mp4$/i.test(url) === false);
-    return videoSplashHeadCache.get(url) === true;
+    // HEAD по file:// недоступен — полагаемся на файлы в сборке (dist-usb).
+    videoSplashHeadCache.set(url, true);
+    return true;
   }
   try {
     const res = await fetch(url, { method: 'HEAD' });
@@ -849,7 +919,7 @@ async function resolveSplashVideoUrlCandidates(kind) {
     return [];
   }
   const mp4Ok = await isVideoAssetAvailable(paths.mp4);
-  const preferMp4 = window.GAME_ENV?.videoSplashUseMp4 === true;
+  const preferMp4 = window.GAME_ENV?.videoSplashUseMp4 !== false;
 
   const ordered = [];
   const pushUnique = (url) => {
@@ -858,11 +928,12 @@ async function resolveSplashVideoUrlCandidates(kind) {
     }
   };
 
-  // .mov есть в проекте; .mp4 — только если реально лежит на сервере (иначе лишний error).
-  pushUnique(paths.mov);
+  // Лёгкий .mp4 (node scripts/optimize-media.cjs) — первым, если есть на сервере.
   if (mp4Ok && preferMp4) {
-    ordered.unshift(paths.mp4);
-  } else if (mp4Ok) {
+    pushUnique(paths.mp4);
+  }
+  pushUnique(paths.mov);
+  if (mp4Ok && !preferMp4) {
     pushUnique(paths.mp4);
   }
 
@@ -6030,7 +6101,7 @@ class MainScene extends Phaser.Scene {
   }
 
   preload() {
-    if (isFileProtocol() && injectFileProtocolTextures(this)) {
+    if (injectWarmupTextures(this)) {
       return;
     }
 
@@ -6876,21 +6947,26 @@ loadGameEnv()
       modalLampik.src = encodeAssetPath(env.lampikImagePath);
     }
     syncTaskModalDismissUi();
-    if (isFileProtocol()) {
-      try {
-        await preloadFileProtocolTextures(env);
-      } catch (preloadError) {
-        console.error(preloadError);
-        document.body.insertAdjacentHTML(
-          'beforeend',
-          `<p style="color:#fff;text-align:center;padding:1rem;max-width:36rem;margin:0 auto;line-height:1.45">${
-            preloadError?.message || preloadError
-          }. Проверьте, что рядом с index.html есть папка assets/ (или соберите ./scripts/prepare-usb.sh).</p>`
-        );
-        return;
+    warmupHeavyAssets(env);
+    showStartVideoSplash(async () => {
+      if (isFileProtocol()) {
+        try {
+          await warmupCriticalTextures(env);
+        } catch (preloadError) {
+          console.error(preloadError);
+          document.body.insertAdjacentHTML(
+            'beforeend',
+            `<p style="color:#fff;text-align:center;padding:1rem;max-width:36rem;margin:0 auto;line-height:1.45">${
+              preloadError?.message || preloadError
+            }. Проверьте, что рядом с index.html есть папка assets/ (или соберите ./scripts/prepare-usb.sh).</p>`
+          );
+          return;
+        }
+      } else {
+        await warmupCriticalTextures(env).catch((err) => {
+          console.warn('[lampik] warmup textures:', err);
+        });
       }
-    }
-    showStartVideoSplash(() => {
       initPhaserGame();
     });
   })

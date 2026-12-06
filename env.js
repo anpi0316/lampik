@@ -144,8 +144,8 @@ async function loadGameEnv(envUrl = '.env') {
     jumpCamShakeMs: Number(raw.JUMP_CAM_SHAKE_MS),
   /** Пока нет мини-игр: сброс модалки без искры (× / Esc / фон). В проде — false */
     taskModalAllowDismiss: raw.TASK_MODAL_ALLOW_DISMISS !== 'false',
-    /** true — сначала пробовать StartLampik.mp4 / FinishLampik.mp4 (нужны файлы в video/) */
-    videoSplashUseMp4: raw.VIDEO_SPLASH_USE_MP4 === 'true',
+    /** false — сначала .mov; иначе .mp4 при наличии (см. scripts/optimize-media.cjs) */
+    videoSplashUseMp4: raw.VIDEO_SPLASH_USE_MP4 !== 'false',
   };
 }
 

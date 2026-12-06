@@ -50,6 +50,8 @@ video/
 
 Иконки вкладки: кладите готовые `favicon.png` / `favicon-32.png` / `icon-192.png`, затем **`node scripts/compress-favicons.cjs`** — только сжатие, без смены картинки. (Сборка из master: `node scripts/build-favicon.cjs`.)
 
+**Быстрая первая загрузка:** `node scripts/optimize-media.cjs` — `assets/map4.webp` и `video/*.mp4` (в `.env` уже `MAP_IMAGE_PATH=assets/map4.webp`, `VIDEO_SPLASH_USE_MP4=true`). По умолчанию видео кодируется в **1080p** (~5 MB, близко к `.mov`). Мелкий файл, но заметно хуже картинка: `LAMPIK_VIDEO_QUALITY=wifi node scripts/optimize-media.cjs`. Компромисс: `720` (~2.5 MB).
+
 После изменения `.env` на флешке: заново `./scripts/prepare-usb.sh`.  
 Для сайта: обнови `.env` на сервере (или пересобери `dist-remote` и залей).
 
